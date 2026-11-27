@@ -59,6 +59,9 @@ pub struct Formulas {
     pub desc: Option<String>,
     pub homepage: Option<String>,
     pub installed: Vec<Installed>,
+
+    #[serde(skip)]
+    pub update: Option<OutdatedPackage>,
 }
 
 #[derive(Deserialize)]
@@ -76,6 +79,9 @@ pub struct Casks {
     pub homepage: Option<String>,
     pub installed: Option<String>,
     pub installed_time: Option<i64>,
+
+    #[serde(skip)]
+    pub update: Option<OutdatedPackage>,
 }
 
 pub fn scanFormulaes() -> Vec<Formulas> {
@@ -88,7 +94,11 @@ pub fn scanFormulaes() -> Vec<Formulas> {
         let mut neededFormulas = Vec::<Formulas>::new();
         //i hate you rust ownership
         for formula in report.formulas {
-            if formula.installed.iter().any(|x| x.installed_on_request) {
+            if formula
+                .installed
+                .iter()
+                .any(|x| x.installed_on_request)
+            {
                 neededFormulas.push(formula);
             }
         }
@@ -114,30 +124,52 @@ pub fn scanCasks() -> Vec<Casks> {
     }
 }
 
-use serde::Deserialise;
-use std::process::Command;
-
 #[derive(Debug, Deserialize)]
-struct OutdatedPackages {
-    formulae: Vec<OutdatedPackage>,
-    casks: Vec<OutdatedPackage>,
+pub struct OutdatedPackages {
+    pub formulae: Vec<OutdatedPackage>,
+    pub casks: Vec<OutdatedPackage>,
 }
 
 #[derive(Debug, Deserialize)]
-struct OutdatedPackages {
-    name: String,
-    installed_version: Option<String>,
-    current_version: Option<String>,
-    pinned: bool,
-    pinned_version: Option<String>,
+pub struct OutdatedPackage {
+    pub name: String,
+    pub installed_versions: Vec<String>,
+    pub current_version: String,
+    pub pinned: bool,
+    pub pinned_version: Option<String>,
+    #[serde(skip)]
+    pub update: Option<OutdatedPackage>,
 }
 
-fn scan_outdated() -> Result<OutdatedPackages, Box<dyn std::error::Error>> {
+pub fn scan_outdated() -> Result<OutdatedPackages, Box<dyn std::error::Error>> {
     let output = Command::new("brew")
         .args(["outdated", "--json=v2"])
         .output()?;
 
     if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).into_owned().into());
+        return Err(String::from_utf8_lossy(&output.stderr)
+            .into_owned()
+            .into());
+    }
+
+    let packages: OutdatedPackages = serde_json::from_slice(&output.stdout)?;
+
+    Ok(packages)
+}
+
+pub fn attach_updates(formulas: &mut [Formulas], casks: &mut [casks], outdated: &OutdatedPackages) {
+    for formula in formulas {
+        formula.update = outdated
+            .formulae
+            .iter()
+            .find(|x| x.name == formula.name)
+            .cloned();
+    }
+    for cask in casks {
+        cask.update = outdated
+            .casks
+            .iter()
+            .find(|x| x.name == cask.token)
+            .cloned();
     }
 }
