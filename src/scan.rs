@@ -113,3 +113,31 @@ pub fn scanCasks() -> Vec<Casks> {
         Vec::<Casks>::new()
     }
 }
+
+use serde::Deserialise;
+use std::process::Command;
+
+#[derive(Debug, Deserialize)]
+struct OutdatedPackages {
+    formulae: Vec<OutdatedPackage>,
+    casks: Vec<OutdatedPackage>,
+}
+
+#[derive(Debug, Deserialize)]
+struct OutdatedPackages {
+    name: String,
+    installed_version: Option<String>,
+    current_version: Option<String>,
+    pinned: bool,
+    pinned_version: Option<String>,
+}
+
+fn scan_outdated() -> Result<OutdatedPackages, Box<dyn std::error::Error>> {
+    let output = Command::new("brew")
+        .args(["outdated", "--json=v2"])
+        .output()?;
+
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).into_owned().into());
+    }
+}
