@@ -130,18 +130,16 @@ pub struct OutdatedPackages {
     pub casks: Vec<OutdatedPackage>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Clone)]
 pub struct OutdatedPackage {
     pub name: String,
     pub installed_versions: Vec<String>,
     pub current_version: String,
     pub pinned: bool,
     pub pinned_version: Option<String>,
-    #[serde(skip)]
-    pub update: Option<OutdatedPackage>,
 }
 
-pub fn scan_outdated() -> Result<OutdatedPackages, Box<dyn std::error::Error>> {
+pub fn scanOutdated() -> Result<OutdatedPackages, Box<dyn std::error::Error>> {
     let output = Command::new("brew")
         .args(["outdated", "--json=v2"])
         .output()?;
@@ -157,7 +155,7 @@ pub fn scan_outdated() -> Result<OutdatedPackages, Box<dyn std::error::Error>> {
     Ok(packages)
 }
 
-pub fn attach_updates(formulas: &mut [Formulas], casks: &mut [casks], outdated: &OutdatedPackages) {
+pub fn attachUpdates(formulas: &mut [Formulas], casks: &mut [Casks], outdated: &OutdatedPackages) {
     for formula in formulas {
         formula.update = outdated
             .formulae

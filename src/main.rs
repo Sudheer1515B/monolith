@@ -1,14 +1,21 @@
 mod scan;
-fn main() {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let applist = scan::scanApps();
-    let casklist = scan::scanCasks();
-    let formulalist = scan::scanFormulaes();
-    let outdated = scan::scan_outdated();
-    println!("{:#?}", outdated);
-    for formula in formulalist {
-        println!("{}", formula.name);
+    let mut casklist = scan::scanCasks();
+    let mut formulalist = scan::scanFormulaes();
+    let outdated = scan::scanOutdated()?;
+
+    scan::attachUpdates(&mut formulalist, &mut casklist, &outdated);
+    for formula in &formulalist {
+        if let Some(update) = &formula.update {
+            println!("{} -> {}", formula.name, update.current_version);
+        }
     }
-    for cask in casklist {
-        println!("{}", cask.token);
+
+    for cask in &casklist {
+        if let Some(update) = &cask.update {
+            println!("{} -> {}", cask.token, update.current_version);
+        }
     }
+    Ok(())
 }
